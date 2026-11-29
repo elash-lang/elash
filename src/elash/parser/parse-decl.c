@@ -122,20 +122,37 @@ static ElAstDeclarator* parse_declarator_list(ElParser* parser, bool allow_init)
     return head;
 }
 
-static ElAstDecl* parse_var_internal_decl(ElParser* parser) {
-    bool is_static = el_parser_match(parser, EL_TT_KW_STATIC);
-
+static ElAstDecl* parse_var_def(ElParser* parser, bool is_static, bool expect_semi) {
     ElAstType* type = _el_parse_type(parser);
     if (type == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
     ElAstDeclarator* declarators = parse_declarator_list(parser, /*allow_init=*/true);
     if (declarators == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
-    ElToken semi_tok = parser->current;
-    el_parser_expect(parser, EL_TT_SEMICOLON);
+    ElSourceSpan end_span = type->span;
+    if (expect_semi) {
+        ElToken semi_tok = parser->current;
+        el_parser_expect(parser, EL_TT_SEMICOLON);
+        end_span = semi_tok.span;
+    } else {
+        for (ElAstDeclarator* d = declarators; d != NULL; d = d->next) {
+            end_span = d->init != NULL ? d->init->span : d->name->span;
+        }
+    }
 
-    ElSourceSpan span = el_srcspan_merge(type->span, semi_tok.span);
-    return el_ast_new_var_def(parser->aarena, span, type, declarators, is_static);
+    return el_ast_new_var_def(
+        parser->aarena, el_srcspan_merge(type->span, end_span),
+        type, declarators, is_static
+    );
+}
+
+static ElAstDecl* parse_var_internal_decl(ElParser* parser) {
+    bool is_static = el_parser_match(parser, EL_TT_KW_STATIC);
+    return parse_var_def(parser, is_static, /*expect_semi=*/true);
+}
+
+ElAstDecl* _el_parse_case_decl(ElParser* parser) {
+    return parse_var_def(parser, /*is_static=*/false, /*expect_semi=*/false);
 }
 
 static ElAstDecl* _el_parser_report_incomplete_decl(ElParser* parser, usize idx) {

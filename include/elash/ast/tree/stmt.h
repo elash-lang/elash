@@ -26,7 +26,9 @@ typedef enum ElAstStmtType {
     EL_AST_STMT_BLOCK,
     EL_AST_STMT_CASSIGN,
     EL_AST_STMT_IF,
+    EL_AST_STMT_IF_CASE,
     EL_AST_STMT_WHILE,
+    EL_AST_STMT_WHILE_CASE,
     EL_AST_STMT_BREAK,
     EL_AST_STMT_CONTINUE,
 } ElAstStmtType;
@@ -44,8 +46,10 @@ typedef struct ElAstStmt {
 
         ElAstCompoundAssignStmt cassign;
 
-        ElAstIfStmt    if_;
-        ElAstWhileStmt while_;
+        ElAstIfStmt        if_;
+        ElAstIfCaseStmt    if_case;
+        ElAstWhileStmt     while_;
+        ElAstWhileCaseStmt while_case;
 
         ElAstBreakStmt    break_;
         ElAstContinueStmt continue_;

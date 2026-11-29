@@ -2,7 +2,7 @@
 
 #include <elash/util/assert.h>
 
-static void unparse_var_def(ElUnparser* unpar, ElAstDecl* decl) {
+static void unparse_var_def_body(ElUnparser* unpar, ElAstDecl* decl) {
     ElAstVarDef* def = &decl->as.var_def;
     if (def->is_static) {
         el_unparser_push_kw(unpar, EL_TT_KW_STATIC);
@@ -21,7 +21,16 @@ static void unparse_var_def(ElUnparser* unpar, ElAstDecl* decl) {
             el_unparse_init(unpar, d->init);
         }
     }
+}
+
+static void unparse_var_def(ElUnparser* unpar, ElAstDecl* decl) {
+    unparse_var_def_body(unpar, decl);
     el_unparser_push_punct(unpar, EL_TT_SEMICOLON);
+}
+
+void _el_unparse_case_decl(ElUnparser* unpar, ElAstDecl* decl) {
+    EL_ASSERT(decl->type == EL_AST_DECL_VAR_DEF, "case decl must be a var def");
+    unparse_var_def_body(unpar, decl);
 }
 
 static void unparse_var_decl(ElUnparser* unpar, ElAstDecl* decl) {

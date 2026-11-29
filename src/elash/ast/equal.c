@@ -226,9 +226,19 @@ bool el_ast_equal_stmt(const ElAstStmt* a, const ElAstStmt* b) {
         return el_ast_equal_expr(a->as.if_.cond, b->as.if_.cond) &&
                el_ast_equal_stmt(a->as.if_.then, b->as.if_.then) &&
                el_ast_equal_stmt(a->as.if_.else_, b->as.if_.else_);
+    case EL_AST_STMT_IF_CASE:
+        return el_ast_equal_stmt(a->as.if_case.init, b->as.if_case.init) &&
+               el_ast_equal_decl(a->as.if_case.decl, b->as.if_case.decl) &&
+               el_ast_equal_stmt(a->as.if_case.then, b->as.if_case.then) &&
+               el_ast_equal_stmt(a->as.if_case.else_, b->as.if_case.else_);
     case EL_AST_STMT_WHILE:
         return el_ast_equal_expr(a->as.while_.cond, b->as.while_.cond) &&
                el_ast_equal_stmt(a->as.while_.body, b->as.while_.body);
+    case EL_AST_STMT_WHILE_CASE:
+        return el_ast_equal_stmt(a->as.while_case.init, b->as.while_case.init) &&
+               el_ast_equal_decl(a->as.while_case.decl, b->as.while_case.decl) &&
+               el_ast_equal_stmt(a->as.while_case.body, b->as.while_case.body) &&
+               el_ast_equal_stmt(a->as.while_case.post, b->as.while_case.post);
     case EL_AST_STMT_BREAK:
     case EL_AST_STMT_CONTINUE:
         return true;

@@ -264,8 +264,12 @@ static ElHirStmt* _bind_stmt_internal(ElBinder* binder, ElAstStmt* in) {
 
     case EL_AST_STMT_IF:
         return bind_if(binder, in, &in->as.if_);
+    case EL_AST_STMT_IF_CASE:
+        EL_TODO("if case");
     case EL_AST_STMT_WHILE:
         return bind_while(binder, in, &in->as.while_);
+    case EL_AST_STMT_WHILE_CASE:
+        EL_TODO("while/for case");
 
     case EL_AST_STMT_RETURN:
         return bind_return(binder, in);

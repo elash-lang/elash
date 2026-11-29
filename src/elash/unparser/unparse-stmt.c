@@ -24,13 +24,39 @@ static ElTokenType cassign_token(ElBinOp op) {
     }
 }
 
+void _el_unparse_stmt_ex(ElUnparser* unpar, ElAstStmt* stmt, ElTokenType terminator) {
+    switch (stmt->type) {
+    case EL_AST_STMT_EXPR:
+        el_unparse_expr(unpar, stmt->as.expr);
+        el_unparser_push_punct(unpar, terminator);
+        return;
+
+    case EL_AST_STMT_ASSIGN:
+        el_unparse_expr(unpar, stmt->as.assign.target);
+        el_unparser_push_punct(unpar, EL_TT_ASSIGN);
+        el_unparse_init(unpar, stmt->as.assign.value);
+        el_unparser_push_punct(unpar, terminator);
+        return;
+
+    case EL_AST_STMT_CASSIGN:
+        el_unparse_expr(unpar, stmt->as.cassign.target);
+        el_unparser_push_punct(unpar, cassign_token(stmt->as.cassign.op));
+        el_unparse_init(unpar, stmt->as.cassign.value);
+        el_unparser_push_punct(unpar, terminator);
+        return;
+
+    default:
+        EL_UNREACHABLE_ENUM_VAL(ElAstStmtType, stmt->type);
+    }
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): the logic is flat
 void el_unparse_stmt(ElUnparser* unpar, ElAstStmt* stmt) {
     switch (stmt->type) {
     case EL_AST_STMT_EXPR:
-        el_unparse_expr(unpar, stmt->as.expr);
-        el_unparser_push_punct(unpar, EL_TT_SEMICOLON);
-        return;
+    case EL_AST_STMT_ASSIGN:
+    case EL_AST_STMT_CASSIGN:
+        return _el_unparse_stmt_ex(unpar, stmt, EL_TT_SEMICOLON);
 
     case EL_AST_STMT_RETURN:
         el_unparser_push_kw(unpar, EL_TT_KW_RETURN);
@@ -42,19 +68,6 @@ void el_unparse_stmt(ElUnparser* unpar, ElAstStmt* stmt) {
 
     case EL_AST_STMT_DECL:
         return el_unparse_decl(unpar, stmt->as.decl);
-
-    case EL_AST_STMT_ASSIGN:
-        el_unparse_expr(unpar, stmt->as.assign.target);
-        el_unparser_push_punct(unpar, EL_TT_ASSIGN);
-        el_unparse_init(unpar, stmt->as.assign.value);
-        return el_unparser_push_punct(unpar, EL_TT_SEMICOLON);
-
-    case EL_AST_STMT_CASSIGN:
-        el_unparse_expr(unpar, stmt->as.cassign.target);
-        el_unparser_push_punct(unpar, cassign_token(stmt->as.cassign.op));
-        el_unparse_init(unpar, stmt->as.cassign.value);
-        el_unparser_push_punct(unpar, EL_TT_SEMICOLON);
-        return;
 
     case EL_AST_STMT_BLOCK:
         _el_unparse_block(unpar, &stmt->as.block);
@@ -75,6 +88,22 @@ void el_unparse_stmt(ElUnparser* unpar, ElAstStmt* stmt) {
         }
         return;
 
+    case EL_AST_STMT_IF_CASE:
+        el_unparser_push_kw(unpar, EL_TT_KW_IF);
+        el_unparser_push_kw(unpar, EL_TT_KW_CASE);
+        el_unparser_push_punct(unpar, EL_TT_LPAREN);
+        if (stmt->as.if_case.init != NULL) {
+            el_unparse_stmt(unpar, stmt->as.if_case.init);
+        }
+        _el_unparse_case_decl(unpar, stmt->as.if_case.decl);
+        el_unparser_push_punct(unpar, EL_TT_RPAREN);
+        el_unparse_stmt(unpar, stmt->as.if_case.then);
+        if (stmt->as.if_case.else_ != NULL) {
+            el_unparser_push_kw(unpar, EL_TT_KW_ELSE);
+            el_unparse_stmt(unpar, stmt->as.if_case.else_);
+        }
+        return;
+
     case EL_AST_STMT_WHILE:
         el_unparser_push_kw(unpar, EL_TT_KW_WHILE);
         el_unparser_push_punct(unpar, EL_TT_LPAREN);
@@ -85,6 +114,27 @@ void el_unparse_stmt(ElUnparser* unpar, ElAstStmt* stmt) {
         el_unparse_expr(unpar, stmt->as.while_.cond);
         el_unparser_push_punct(unpar, EL_TT_RPAREN);
         el_unparse_stmt(unpar, stmt->as.while_.body);
+        return;
+
+    case EL_AST_STMT_WHILE_CASE:
+        if (stmt->as.while_case.post != NULL) {
+            el_unparser_push_kw(unpar, EL_TT_KW_FOR);
+        } else {
+            el_unparser_push_kw(unpar, EL_TT_KW_WHILE);
+        }
+        el_unparser_push_kw(unpar, EL_TT_KW_CASE);
+        el_unparser_push_punct(unpar, EL_TT_LPAREN);
+        if (stmt->as.while_case.init != NULL) {
+            el_unparse_stmt(unpar, stmt->as.while_case.init);
+        }
+        _el_unparse_case_decl(unpar, stmt->as.while_case.decl);
+        if (stmt->as.while_case.post != NULL) {
+            el_unparser_push_punct(unpar, EL_TT_SEMICOLON);
+            _el_unparse_stmt_ex(unpar, stmt->as.while_case.post, EL_TT_RPAREN);
+        } else {
+            el_unparser_push_punct(unpar, EL_TT_RPAREN);
+        }
+        el_unparse_stmt(unpar, stmt->as.while_case.body);
         return;
 
     case EL_AST_STMT_BREAK:

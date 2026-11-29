@@ -42,3 +42,5 @@ void _el_unparse_block(ElUnparser* unparser, ElAstBlockStmt* block);
 void _el_unparse_expr_prec(ElUnparser* unparser, ElAstExpr* expr, int min_prec);
 void _el_unparse_type_base(ElUnparser* unparser, ElAstType* type);
 void _el_unparse_func_sig(ElUnparser* unparser, ElAstFuncSignature* sig);
+void _el_unparse_case_decl(ElUnparser* unparser, ElAstDecl* decl);
+void _el_unparse_stmt_ex(ElUnparser* unparser, ElAstStmt* stmt, ElTokenType terminator);
