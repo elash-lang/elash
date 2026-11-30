@@ -169,10 +169,14 @@ bool el_ast_equal_decl(const ElAstDecl* a, const ElAstDecl* b) {
     case EL_AST_DECL_VAR_DEF:
         if (a->as.var_def.is_static != b->as.var_def.is_static)
             return false;
+        if (a->as.var_def.declarator_count != b->as.var_def.declarator_count)
+            return false;
         if (!el_ast_equal_type(a->as.var_def.type, b->as.var_def.type))
             return false;
         return el_ast_equal_declarators(a->as.var_def.declarators, b->as.var_def.declarators);
     case EL_AST_DECL_VAR_DECL:
+        if (a->as.var_decl.declarator_count != b->as.var_decl.declarator_count)
+            return false;
         if (!el_ast_equal_type(a->as.var_decl.type, b->as.var_decl.type))
             return false;
         return el_ast_equal_declarators(a->as.var_decl.declarators, b->as.var_decl.declarators);

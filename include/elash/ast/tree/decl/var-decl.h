@@ -11,7 +11,11 @@ typedef struct ElAstDecl ElAstDecl;
 
 typedef struct ElAstVarDecl {
     ElAstType* type;
+    usize declarator_count;
     ElAstDeclarator* declarators;
 } ElAstVarDecl;
 
-ElAstDecl* el_ast_new_var_decl(ElDynArena* arena, ElSourceSpan span, ElAstType* type, ElAstDeclarator* declarators);
+ElAstDecl* el_ast_new_var_decl(
+    ElDynArena* arena, ElSourceSpan span, ElAstType* type,
+    usize declarator_count, ElAstDeclarator* declarators
+);

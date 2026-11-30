@@ -94,7 +94,7 @@ static ElAstStmt* parse_if(ElParser* parser, ElToken if_tok) {
 
     ElSourceSpan end_span = then_stmt->span;
 
-    ElAstStt* else_stmt = NULL;
+    ElAstStmt* else_stmt = NULL;
     if (el_parser_match(parser, EL_TT_KW_ELSE)) {
         else_stmt = el_parse_stmt(parser);
         if (el_parser_has_errs(parser)) return NULL;

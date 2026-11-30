@@ -86,10 +86,11 @@ static ElAstDecl* parse_func_internal_decl(ElParser* parser, ElAstFuncSignature 
     return el_ast_new_func_decl(parser->aarena, span, sig);
 }
 
-static ElAstDeclarator* parse_declarator_list(ElParser* parser, bool allow_init) {
+static ElAstDeclarator* parse_declarator_list(ElParser* parser, usize* count, bool allow_init) {
     ElAstDeclarator* head = NULL;
     ElAstDeclarator* tail = NULL;
 
+    *count = 0;
     while (true) {
         ElAstIdent* name = _el_parse_ident(parser);
         if (name == NULL) return NULL;
@@ -113,6 +114,7 @@ static ElAstDeclarator* parse_declarator_list(ElParser* parser, bool allow_init)
             if (!allow_init) init = NULL;
         }
 
+        ++*count;
         el_ast_append_declarator(&head, &tail,
             el_ast_new_declarator(parser->aarena, name, init));
 
@@ -126,7 +128,8 @@ static ElAstDecl* parse_var_def(ElParser* parser, bool is_static, bool expect_se
     ElAstType* type = _el_parse_type(parser);
     if (type == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
-    ElAstDeclarator* declarators = parse_declarator_list(parser, /*allow_init=*/true);
+    usize dcount;
+    ElAstDeclarator* declarators = parse_declarator_list(parser, &dcount, /*allow_init=*/true);
     if (declarators == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
     ElSourceSpan end_span = type->span;
@@ -142,7 +145,7 @@ static ElAstDecl* parse_var_def(ElParser* parser, bool is_static, bool expect_se
 
     return el_ast_new_var_def(
         parser->aarena, el_srcspan_merge(type->span, end_span),
-        type, declarators, is_static
+        type, dcount, declarators, is_static
     );
 }
 
@@ -197,14 +200,15 @@ static ElAstDecl* parse_extern_decl(ElParser* parser, ElToken extern_tok) {
         ElAstType* type = _el_parse_type(parser);
         if (type == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
-        ElAstDeclarator* declarators = parse_declarator_list(parser, /*allow_init=*/false);
+        usize dcount;
+        ElAstDeclarator* declarators = parse_declarator_list(parser, &dcount, /*allow_init=*/false);
         if (declarators == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
         ElToken semi_tok = parser->current;
         el_parser_expect(parser, EL_TT_SEMICOLON);
 
         ElSourceSpan span = el_srcspan_merge(extern_tok.span, semi_tok.span);
-        return el_ast_new_var_decl(parser->aarena, span, type, declarators);
+        return el_ast_new_var_decl(parser->aarena, span, type, dcount, declarators);
     }
 }
 
