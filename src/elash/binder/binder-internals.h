@@ -51,11 +51,15 @@ bool _el_binder_type_has_mut_conflict(const ElHirType* type);
 
 /////////////// case patterns //////////////////
 typedef struct CasePatterns {
+    usize count;
+    ElHirType* utype;
+    ElHirType* otype;
+    ElHirExpr* cond;
     ElHirDecl** orig;
     ElHirDecl** unwrapped;
 } CasePatterns;
 
-#define CP_NULL ((CasePatterns) { NULL, NULL })
+#define CP_NULL ((CasePatterns) { 0 })
 
 CasePatterns _el_bind_case_patterns(ElBinder* binder, ElSourceSpan span, ElAstVarDef* decl);
 

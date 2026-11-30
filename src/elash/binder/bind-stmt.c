@@ -1,5 +1,4 @@
 #include "binder-internals.h"
-#include "elash/binder/binder.h"
 
 #include <elash/diag/engine.h>
 #include <elash/util/assert.h>
@@ -211,8 +210,23 @@ e1:
     if (has_init) _el_binder_pop_scope(binder);
     return NULL;
 }
+// case patterns desugaring example:
+//    if case (int value = expr) {
+//      ...
+//    }
+//
+// ---->
+//
+//    {
+// (1)  int? opt = expr;
+// (2)   if (opt != null) {
+// (3)    int value = opt!;
+//        ...
+//      }
+//    }
 
 static ElHirStmt* bind_if_case(ElBinder* binder, ElAstStmt* in, ElAstIfCaseStmt* ifcase) {
+    // TODO: rename to ElHirScope, no idea why its named ElScope
     _el_binder_push_scope(binder);
 
     ElHirStmt* init = NULL;
@@ -221,9 +235,50 @@ static ElHirStmt* bind_if_case(ElBinder* binder, ElAstStmt* in, ElAstIfCaseStmt*
         if (init == NULL) goto e1;
     }
 
-    (void)in;
-    EL_TODO("implement if case");
+    // TODO: invariants should be represented in the types. this assert sucks.
+    EL_ASSERT(ifcase->decl->type == EL_AST_DECL_VAR_DEF, "guaranteed by the parser");
 
+    CasePatterns cp = _el_bind_case_patterns(binder, ifcase->decl->span, &ifcase->decl->as.var_def);
+    if (cp.orig == NULL) goto e1;
+
+    ElHirStmt *ohead = NULL, *otail = NULL;
+    if (init != NULL)
+        el_hir_stmt_list_append(&ohead, &otail, init);
+
+    for (usize i = 0; i < cp.count; ++i) // (1)
+        el_hir_stmt_list_append(&ohead, &otail,
+            el_hir_new_decl_stmt(binder->arena, in->span, cp.orig[i]));
+
+    ElScope* scope = _el_binder_push_scope(binder);
+
+    ElHirStmt *bhead = NULL, *btail = NULL;
+    for (usize i = 0; i < cp.count; ++i) { // (3)
+        el_hir_stmt_list_append(&bhead, &btail,
+            el_hir_new_decl_stmt(binder->arena, in->span, cp.unwrapped[i]));
+
+        (void) el_hir_scope_insert(scope, cp.unwrapped[i]->as.var_def.var);
+    }
+
+    ElHirStmt* then = el_bind_stmt(binder, ifcase->then);
+    if (then == NULL) goto e2;
+
+    el_hir_stmt_list_append(&bhead, &btail, then);
+    _el_binder_pop_scope(binder);
+
+    ElHirStmt* else_ = ifcase->else_ != NULL
+        ? el_bind_stmt(binder, ifcase->else_)
+        : NULL;
+
+    el_hir_stmt_list_append(&ohead, &otail,
+        el_hir_new_if_stmt(binder->arena, in->span, cp.cond,
+            el_hir_new_block_stmt(binder->arena, in->span, bhead),
+            else_));
+
+    _el_binder_pop_scope(binder);
+    return el_hir_new_block_stmt(binder->arena, in->span, ohead);
+
+e2:
+    _el_binder_pop_scope(binder);
 e1:
     _el_binder_pop_scope(binder);
     return NULL;
