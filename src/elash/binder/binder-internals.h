@@ -49,6 +49,16 @@ ElHirDecl* _el_binder_make_temp_decl(
 ElHirType* _el_binder_project_mut(ElBinder* binder, ElHirType* parent, ElHirType* member);
 bool _el_binder_type_has_mut_conflict(const ElHirType* type);
 
+/////////////// case patterns //////////////////
+typedef struct CasePatterns {
+    ElHirDecl** orig;
+    ElHirDecl** unwrapped;
+} CasePatterns;
+
+#define CP_NULL ((CasePatterns) { NULL, NULL })
+
+CasePatterns _el_bind_case_patterns(ElBinder* binder, ElSourceSpan span, ElAstVarDef* decl);
+
 ///////////////// analysis /////////////////////
 typedef enum Redundancy {
     REDUNDANCY_NONE,    //< expressions with side effects;            i.e. foo();

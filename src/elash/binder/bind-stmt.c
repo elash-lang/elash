@@ -121,6 +121,12 @@ static ElHirStmt* bind_compound_assign(ElBinder* binder, ElAstStmt* in, ElAstCom
     );
 }
 
+static ElHirExpr* bind_cond_expr(ElBinder* binder, ElAstExpr* in) {
+    ElHirExpr* expr = el_bind_expr(binder, in);
+    if (expr == NULL) return NULL;
+    return _el_binder_implicit_cast(binder, in->span, expr, binder->builtins->type_bool);
+}
+
 static ElHirStmt* bind_if(ElBinder* binder, ElAstStmt* in, ElAstIfStmt* if_) {
     bool has_init = if_->init != NULL;
     if (has_init) _el_binder_push_scope(binder);
@@ -131,10 +137,7 @@ static ElHirStmt* bind_if(ElBinder* binder, ElAstStmt* in, ElAstIfStmt* if_) {
         if (init == NULL) goto e1;
     }
 
-    ElHirExpr* cond = el_bind_expr(binder, if_->cond);
-    if (cond == NULL) goto e1;
-
-    cond = _el_binder_implicit_cast(binder, if_->cond->span, cond, binder->builtins->type_bool);
+    ElHirExpr* cond = bind_cond_expr(binder, if_->cond);
     if (cond == NULL) goto e1;
 
     ElHirStmt* then = el_bind_stmt(binder, if_->then);
@@ -185,10 +188,7 @@ static ElHirStmt* bind_while(ElBinder* binder, ElAstStmt* in, ElAstWhileStmt* wh
     }
 
     binder->loop_depth++;
-    ElHirExpr* cond = el_bind_expr(binder, while_->cond);
-    if (cond == NULL) goto e2;
-
-    cond = _el_binder_implicit_cast(binder, while_->cond->span, cond, binder->builtins->type_bool);
+    ElHirExpr* cond = bind_cond_expr(binder, while_->cond);
     if (cond == NULL) goto e2;
 
     ElHirStmt* body = el_bind_stmt(binder, while_->body);
@@ -209,6 +209,23 @@ e2:
     binder->loop_depth--;
 e1:
     if (has_init) _el_binder_pop_scope(binder);
+    return NULL;
+}
+
+static ElHirStmt* bind_if_case(ElBinder* binder, ElAstStmt* in, ElAstIfCaseStmt* ifcase) {
+    _el_binder_push_scope(binder);
+
+    ElHirStmt* init = NULL;
+    if (ifcase->init != NULL) {
+        init = el_bind_stmt(binder, ifcase->init);
+        if (init == NULL) goto e1;
+    }
+
+    (void)in;
+    EL_TODO("implement if case");
+
+e1:
+    _el_binder_pop_scope(binder);
     return NULL;
 }
 
@@ -265,11 +282,11 @@ static ElHirStmt* _bind_stmt_internal(ElBinder* binder, ElAstStmt* in) {
     case EL_AST_STMT_IF:
         return bind_if(binder, in, &in->as.if_);
     case EL_AST_STMT_IF_CASE:
-        EL_TODO("if case");
+        return bind_if_case(binder, in, &in->as.if_case);
     case EL_AST_STMT_WHILE:
         return bind_while(binder, in, &in->as.while_);
     case EL_AST_STMT_WHILE_CASE:
-        EL_TODO("while/for case");
+         EL_TODO("return bind_while_case(binder, in, &in->as.while_case);");
 
     case EL_AST_STMT_RETURN:
         return bind_return(binder, in);
