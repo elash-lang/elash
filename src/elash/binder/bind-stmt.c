@@ -210,7 +210,7 @@ e1:
     if (has_init) _el_binder_pop_scope(binder);
     return NULL;
 }
-// case patterns desugaring example:
+// if case desugaring example:
 //    if case (int value = expr) {
 //      ...
 //    }
@@ -284,6 +284,95 @@ e1:
     return NULL;
 }
 
+// while case desugaring example:
+//    while case (int value = expr) {
+//      ...
+//    }
+//
+// ---->
+//
+//    while (true) {
+// (1)  int? opt = expr;
+// (2)  if (opt != null) {
+// (3)    int value = opt!;
+//        ...
+//      } else {
+// (4)    break;
+//      }
+//    }
+
+static ElHirStmt* bind_while_case(ElBinder* binder, ElAstStmt* in, ElAstWhileCaseStmt* whilecase) {
+    _el_binder_push_scope(binder);
+
+    ElHirStmt *init = NULL, *post = NULL;
+    if (whilecase->init != NULL) {
+        init = el_bind_stmt(binder, whilecase->init);
+        if (init == NULL) goto e1;
+    }
+    if (whilecase->post != NULL) {
+        post = el_bind_stmt(binder, whilecase->post);
+        if (post == NULL) goto e1;
+    }
+
+    EL_ASSERT(whilecase->decl->type == EL_AST_DECL_VAR_DEF, "guaranteed by the parser");
+
+    CasePatterns cp = _el_bind_case_patterns(binder, whilecase->decl->span, &whilecase->decl->as.var_def);
+    if (cp.orig == NULL) goto e1;
+
+    ElHirStmt *ohead = NULL, *otail = NULL;
+    if (init != NULL)
+        el_hir_stmt_list_append(&ohead, &otail, init);
+
+    ElScope* scope = _el_binder_push_scope(binder);
+
+    ElHirStmt *bhead = NULL, *btail = NULL;
+    for (usize i = 0; i < cp.count; ++i) { // (3)
+        el_hir_stmt_list_append(&bhead, &btail,
+            el_hir_new_decl_stmt(binder->arena, in->span, cp.unwrapped[i]));
+
+        (void) el_hir_scope_insert(scope, cp.unwrapped[i]->as.var_def.var);
+    }
+
+    binder->loop_depth++;
+    ElHirStmt* body = el_bind_stmt(binder, whilecase->body);
+    if (body == NULL) goto e2;
+
+    el_hir_stmt_list_append(&bhead, &btail, body);
+    if (post != NULL)
+        el_hir_stmt_list_append(&bhead, &btail, post);
+
+    _el_binder_pop_scope(binder);
+
+    ElHirStmt *iter_head = NULL, *iter_tail = NULL;
+    for (usize i = 0; i < cp.count; ++i) // (1)
+        el_hir_stmt_list_append(&iter_head, &iter_tail,
+            el_hir_new_decl_stmt(binder->arena, in->span, cp.orig[i]));
+
+    el_hir_stmt_list_append(&iter_head, &iter_tail,
+        el_hir_new_if_stmt(binder->arena, in->span, cp.cond,
+            el_hir_new_block_stmt(binder->arena, in->span, bhead),
+            el_hir_new_break_stmt(binder->arena, in->span) // (4)
+        ));
+
+    ElHirExpr* always = el_hir_new_bool_constant(
+        binder->arena, in->span, binder->builtins->type_bool, true
+    );
+    el_hir_stmt_list_append(&ohead, &otail,
+        el_hir_new_while_stmt(binder->arena, in->span, always,
+            el_hir_new_block_stmt(binder->arena, in->span, iter_head), NULL));
+
+    binder->loop_depth--;
+    _el_binder_pop_scope(binder);
+    return el_hir_new_block_stmt(binder->arena, in->span, ohead);
+
+e2:
+    binder->loop_depth--;
+    _el_binder_pop_scope(binder);
+e1:
+    _el_binder_pop_scope(binder);
+    return NULL;
+}
+
 static ElHirStmt* bind_expr_stmt(ElBinder* binder, ElAstStmt* in) {
     ElHirExpr* expr = el_bind_expr(binder, in->as.expr);
     if (expr == NULL) return NULL;
@@ -341,7 +430,7 @@ static ElHirStmt* _bind_stmt_internal(ElBinder* binder, ElAstStmt* in) {
     case EL_AST_STMT_WHILE:
         return bind_while(binder, in, &in->as.while_);
     case EL_AST_STMT_WHILE_CASE:
-         EL_TODO("return bind_while_case(binder, in, &in->as.while_case);");
+        return bind_while_case(binder, in, &in->as.while_case);
 
     case EL_AST_STMT_RETURN:
         return bind_return(binder, in);

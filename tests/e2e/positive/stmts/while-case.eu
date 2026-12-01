@@ -1,0 +1,59 @@
+typedef Data as int[3];
+
+int? next(int i) {
+    if (i <= 5) return i;
+    return null;
+}
+
+int main() {
+    int sum = 0;
+    int i = 0;
+    while case (int v = next(i)) {
+        sum += v;
+        ++i;
+    }
+
+    if (sum != 1 + 2 + 3 + 4 + 5) return 1;
+    if (i != 6) return 2;
+
+    int slop = 0;
+    while case (int j = 1; int v = next(j))
+        slop += j++;
+
+    if (slop != 15) return 3;
+
+    int? a = 1, b = 2;
+    uint iter = 0;
+    while case (int x = a, y = b) {
+        ++iter;
+        a = null; // the pattern should not match anymore on the next iteration
+    }
+
+    if (iter != 1) return 5;
+    if (a != null) return 6;
+
+    int? p = 1, q = null;
+    uint runs = 0;
+
+    // the pattern doesn't match on the first iteration
+    while case (int x = p, y = q)
+        ++runs;
+
+    // so runs is never incremented
+    if (runs != 0) return 7;
+
+    // break and continue
+    int s2 = 0;
+    int k = 0;
+    while case (int v = next(k)) {
+        ++k;
+        if (v == 3) continue;
+        if (v == 4) break;
+        s2 += v;
+    }
+
+    if (s2 != 0 + 1 + 2) return 8;
+    if (k != 5) return 9;
+
+    return 0;
+}

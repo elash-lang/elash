@@ -1,0 +1,13 @@
+int main() {
+    int? opt = 5;
+    uint iter = 0;
+    for case (int v = opt; opt = null) {
+        iter++;
+    }
+
+    if (iter != 1) {
+        return 1;
+    }
+
+    return 0;
+}
