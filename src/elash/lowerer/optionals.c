@@ -45,9 +45,27 @@ static ElMirValue* zero_mir_value(ElLowerer* lw, ElMirType* type) {
         }
         return _el_lowerer_make_tuple(lw, type, fields);
     }
+    case EL_MIR_TYPE_ARRAY: {
+        // TODO: glue code.
+        ElMirConstant zero = {
+            .kind = EL_MIR_CONST_AGG,
+            .as.agg = {
+                .count = type->as.array.size,
+                .elements = EL_DYNARENA_NEW_ARR(lw->arena, ElMirConstant*, type->as.array.size),
+            },
+        };
+
+        for (usize i = 0; i < type->as.array.size; ++i) {
+            ElMirValue* element = zero_mir_value(lw, type->as.array.base);
+            EL_ASSERT(element->kind == EL_MIR_VAL_CONST, "zero array element must be a constant");
+            zero.as.agg.elements[i] = EL_DYNARENA_NEW(lw->arena, ElMirConstant);
+            *zero.as.agg.elements[i] = element->as.constant;
+        }
+
+        return el_mir_new_const(lw->arena, type, zero);
+    }
     case EL_MIR_TYPE_PTR:
         return null_ptr(lw, type);
-    case EL_MIR_TYPE_ARRAY:
     case EL_MIR_TYPE_FUNC:
     case EL_MIR_TYPE_VOID:
         break;
@@ -151,6 +169,11 @@ static ElMirValue* lower_conditional_opt(ElLowerer* lw, ElMirType* mir_type, ElM
     return result;
 }
 
+static bool is_hardcoded_null(const ElHirExpr* expr) {
+    return expr->kind == EL_HIR_EXPR_INTR
+        && expr->as.intr.kind == EL_HIR_INTR_NULL_OPT;
+}
+
 ElMirValue* _el_lower_opt_fb(ElLowerer* lw, ElHirExpr* hir, ElHirBinExpr* bin) {
     const ElHirType* type = bin->left->type;
     ElMirType* mir_type = el_tcache_get_mir(lw->tcache, hir->type);
@@ -184,6 +207,18 @@ ElMirValue* _el_lower_opt_opt_cmp(ElLowerer* lw, ElHirExpr* hir, ElHirBinExpr* b
         ElMirValue* result = el_mir_new_reg(lw->arena, lw->tcache->bool_type, lw->current_func->reg_count++);
         el_mir_ibuf_push(&lw->ibuf, el_mir_new_bin_instr(lw->arena, result, bin->op, lhs, other));
         return result;
+    }
+
+    if (is_hardcoded_null(bin->left) || is_hardcoded_null(bin->right)) {
+        ElHirExpr* other = is_hardcoded_null(bin->left) ? bin->right : bin->left;
+        ElMirValue* opt = el_lower_expr(lw, other);
+        ElMirValue* has = _el_lowerer_opt_has_value(lw, other->type, opt);
+
+        if (bin->op == EL_BIN_OP_NEQ)
+            return has;
+
+        EL_ASSERT(bin->op == EL_BIN_OP_EQ, "unsupported optional comparison");
+        return emit_unary(lw, EL_UNARY_OP_NOT, has);
     }
 
     ElMirValue* left      = el_lower_expr(lw, bin->left);

@@ -35,9 +35,33 @@ usize _el_binder_alignof(ElBinder* binder, ElHirType* type);
 ElScope* _el_binder_push_scope(ElBinder* binder);
 ElScope* _el_binder_pop_scope(ElBinder* binder);
 
+ElHirSymbol* _el_binder_make_temp(ElBinder* binder, ElHirType* type);
+
+ElHirDecl* _el_binder_make_temp_decl(
+    ElBinder* binder,
+    ElSourceSpan span,
+    ElHirType* type,
+    ElHirExpr* init,
+    ElStorageClass scls
+);
+
 //////////////// mutability ////////////////////
 ElHirType* _el_binder_project_mut(ElBinder* binder, ElHirType* parent, ElHirType* member);
 bool _el_binder_type_has_mut_conflict(const ElHirType* type);
+
+/////////////// case patterns //////////////////
+typedef struct CasePatterns {
+    usize count;
+    ElHirType* utype;
+    ElHirType* otype;
+    ElHirExpr* cond;
+    ElHirDecl** orig;
+    ElHirDecl** unwrapped;
+} CasePatterns;
+
+#define CP_NULL ((CasePatterns) { 0 })
+
+CasePatterns _el_bind_case_patterns(ElBinder* binder, ElSourceSpan span, ElAstVarDef* decl);
 
 ///////////////// analysis /////////////////////
 typedef enum Redundancy {

@@ -86,10 +86,11 @@ static ElAstDecl* parse_func_internal_decl(ElParser* parser, ElAstFuncSignature 
     return el_ast_new_func_decl(parser->aarena, span, sig);
 }
 
-static ElAstDeclarator* parse_declarator_list(ElParser* parser, bool allow_init) {
+static ElAstDeclarator* parse_declarator_list(ElParser* parser, usize* count, bool allow_init) {
     ElAstDeclarator* head = NULL;
     ElAstDeclarator* tail = NULL;
 
+    *count = 0;
     while (true) {
         ElAstIdent* name = _el_parse_ident(parser);
         if (name == NULL) return NULL;
@@ -113,6 +114,7 @@ static ElAstDeclarator* parse_declarator_list(ElParser* parser, bool allow_init)
             if (!allow_init) init = NULL;
         }
 
+        ++*count;
         el_ast_append_declarator(&head, &tail,
             el_ast_new_declarator(parser->aarena, name, init));
 
@@ -122,20 +124,38 @@ static ElAstDeclarator* parse_declarator_list(ElParser* parser, bool allow_init)
     return head;
 }
 
-static ElAstDecl* parse_var_internal_decl(ElParser* parser) {
-    bool is_static = el_parser_match(parser, EL_TT_KW_STATIC);
-
+static ElAstDecl* parse_var_def(ElParser* parser, bool is_static, bool expect_semi) {
     ElAstType* type = _el_parse_type(parser);
     if (type == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
-    ElAstDeclarator* declarators = parse_declarator_list(parser, /*allow_init=*/true);
+    usize dcount;
+    ElAstDeclarator* declarators = parse_declarator_list(parser, &dcount, /*allow_init=*/true);
     if (declarators == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
-    ElToken semi_tok = parser->current;
-    el_parser_expect(parser, EL_TT_SEMICOLON);
+    ElSourceSpan end_span = type->span;
+    if (expect_semi) {
+        ElToken semi_tok = parser->current;
+        el_parser_expect(parser, EL_TT_SEMICOLON);
+        end_span = semi_tok.span;
+    } else {
+        for (ElAstDeclarator* d = declarators; d != NULL; d = d->next) {
+            end_span = d->init != NULL ? d->init->span : d->name->span;
+        }
+    }
 
-    ElSourceSpan span = el_srcspan_merge(type->span, semi_tok.span);
-    return el_ast_new_var_def(parser->aarena, span, type, declarators, is_static);
+    return el_ast_new_var_def(
+        parser->aarena, el_srcspan_merge(type->span, end_span),
+        type, dcount, declarators, is_static
+    );
+}
+
+static ElAstDecl* parse_var_internal_decl(ElParser* parser) {
+    bool is_static = el_parser_match(parser, EL_TT_KW_STATIC);
+    return parse_var_def(parser, is_static, /*expect_semi=*/true);
+}
+
+ElAstDecl* _el_parse_case_decl(ElParser* parser) {
+    return parse_var_def(parser, /*is_static=*/false, /*expect_semi=*/false);
 }
 
 static ElAstDecl* _el_parser_report_incomplete_decl(ElParser* parser, usize idx) {
@@ -180,14 +200,15 @@ static ElAstDecl* parse_extern_decl(ElParser* parser, ElToken extern_tok) {
         ElAstType* type = _el_parse_type(parser);
         if (type == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
-        ElAstDeclarator* declarators = parse_declarator_list(parser, /*allow_init=*/false);
+        usize dcount;
+        ElAstDeclarator* declarators = parse_declarator_list(parser, &dcount, /*allow_init=*/false);
         if (declarators == NULL) return el_parser_sync(parser, EL_PARSER_SYNC_DECL);
 
         ElToken semi_tok = parser->current;
         el_parser_expect(parser, EL_TT_SEMICOLON);
 
         ElSourceSpan span = el_srcspan_merge(extern_tok.span, semi_tok.span);
-        return el_ast_new_var_decl(parser->aarena, span, type, declarators);
+        return el_ast_new_var_decl(parser->aarena, span, type, dcount, declarators);
     }
 }
 

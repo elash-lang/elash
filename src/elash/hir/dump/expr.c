@@ -30,7 +30,7 @@ void dump_constant(ElHirExpr* node, ElHirType* type, ElWriter out) {
             && orig->as.prim.as.integral.is_signed == false;
 
         if (is_char) {
-            el_writef(out, "%c", (char)el_i128_lo(node->as.constant.as.int_));
+            el_writef(out, "'%c'", (char)el_i128_lo(node->as.constant.as.int_));
             return;
         } else {
             return dump_constant(node, orig, out);
@@ -43,7 +43,10 @@ void dump_constant(ElHirExpr* node, ElHirType* type, ElWriter out) {
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): the logic is flat, so it's ok.
 void el_hir_dump_expr(ElHirExpr* node, usize indent, ElWriter out) {
     el_hir_dump_print_indent(indent, out);
-    el_write_char(out, '(');
+
+    if (node->kind != EL_HIR_EXPR_SYMBOL) {
+        el_write_char(out, '(');
+    }
 
     switch (node->kind) {
     case EL_HIR_EXPR_BINARY: {
@@ -135,11 +138,11 @@ void el_hir_dump_expr(ElHirExpr* node, usize indent, ElWriter out) {
             el_write(out, el_i128_to_string(node->as.literal.of.int_, 10, (char[42]){}));
             break;
             // NOLINTEND(readability-magic-numbers)
-        case EL_HIR_LITERAL_FLOAT:  el_writef(out, "%lf", node->as.literal.of.float_);          break;
-        case EL_HIR_LITERAL_CHAR:   el_writef(out, "'%c'", node->as.literal.of.char_);          break;
+        case EL_HIR_LITERAL_FLOAT:  el_writef(out, "%lf", node->as.literal.of.float_);                  break;
+        case EL_HIR_LITERAL_CHAR:   el_writef(out, "'%c'", node->as.literal.of.char_);                  break;
         case EL_HIR_LITERAL_BOOL:   el_writef(out, "%s", node->as.literal.of.bool_ ? "true" : "false"); break;
-        case EL_HIR_LITERAL_STRING: el_write(out, node->as.literal.of.str_);                     break;
-        case EL_HIR_LITERAL_NULL:   el_swrite(out, "null");                                    break;
+        case EL_HIR_LITERAL_STRING: el_write(out, node->as.literal.of.str_);                            break;
+        case EL_HIR_LITERAL_NULL:   el_swrite(out, "null");                                             break;
         }
         break;
 
@@ -154,11 +157,13 @@ void el_hir_dump_expr(ElHirExpr* node, usize indent, ElWriter out) {
         break;
     }
 
-    el_swrite(out, " : ");
-    if (node->type != NULL) {
-        el_hir_dump_type(node->type, out);
-    } else {
-        el_swrite(out, "untyped");
+    if (node->kind != EL_HIR_EXPR_SYMBOL) {
+        el_swrite(out, " : ");
+        if (node->type != NULL) {
+            el_hir_dump_type(node->type, out);
+        } else {
+            el_swrite(out, "untyped");
+        }
+        el_write_char(out, ')');
     }
-    el_write_char(out, ')');
 }

@@ -75,8 +75,8 @@ Test(ast_equal, literals) {
     cr_assert(!el_ast_equal_expr(el_ast_new_int_lit(&arena, span, EL_INT128(0)), el_ast_new_int_lit(&arena, span, EL_INT128(1))));
 
     // string
-    cr_assert(el_ast_equal_expr(el_ast_new_str_lit(&arena, span, el_sv_from_cstr("a")), el_ast_new_str_lit(&arena, span, el_sv_from_cstr("a"))));
-    cr_assert(!el_ast_equal_expr(el_ast_new_str_lit(&arena, span, el_sv_from_cstr("a")), el_ast_new_str_lit(&arena, span, el_sv_from_cstr("b"))));
+    cr_assert(el_ast_equal_expr(el_ast_new_str_lit(&arena, span, EL_SV("a")), el_ast_new_str_lit(&arena, span, EL_SV("a"))));
+    cr_assert(!el_ast_equal_expr(el_ast_new_str_lit(&arena, span, EL_SV("a")), el_ast_new_str_lit(&arena, span, EL_SV("b"))));
 }
 
 Test(ast_equal, nulls) {
@@ -109,23 +109,23 @@ Test(ast_equal, expressions) {
 }
 
 Test(ast_equal, declarations) {
-    ElAstType* type = el_ast_new_type_name(&arena, span, EL_MUTSPEC_DEFAULT, el_ast_new_ident_raw(&arena, span, el_sv_from_cstr("int")));
-    ElAstIdent* name = el_ast_new_ident_raw(&arena, span, el_sv_from_cstr("x"));
+    ElAstType* type = el_ast_new_type_name(&arena, span, EL_MUTSPEC_DEFAULT, el_ast_new_ident_raw(&arena, span, EL_SV("int")));
+    ElAstIdent* name = el_ast_new_ident_raw(&arena, span, EL_SV("x"));
 
     ElAstDeclarator d1 = { .name = name, .init = NULL, .next = NULL };
-    ElAstDecl* v1 = el_ast_new_var_def(&arena, span, type, &d1, false);
-    ElAstDecl* v2 = el_ast_new_var_def(&arena, span, type, &d1, false);
+    ElAstDecl* v1 = el_ast_new_var_def(&arena, span, type, 1, &d1, false);
+    ElAstDecl* v2 = el_ast_new_var_def(&arena, span, type, 1, &d1, false);
 
     cr_assert(el_ast_equal_decl(v1, v2));
 
     // different static flag
-    ElAstDecl* v3 = el_ast_new_var_def(&arena, span, type, &d1, true);
+    ElAstDecl* v3 = el_ast_new_var_def(&arena, span, type, 1, &d1, true);
     cr_assert(!el_ast_equal_decl(v1, v3));
 
     // alias
-    ElAstType* alias_type = el_ast_new_type_name(&arena, span, EL_MUTSPEC_DEFAULT, el_ast_new_ident_raw(&arena, span, el_sv_from_cstr("int")));
+    ElAstType* alias_type = el_ast_new_type_name(&arena, span, EL_MUTSPEC_DEFAULT, el_ast_new_ident_raw(&arena, span, EL_SV("int")));
     ElAstToE* alias_target = EL_DYNARENA_NEW_STRUCT(&arena, ElAstToE, { .kind = EL_AST_TOE_TYPE, .span = span, .as.type = alias_type });
-    ElAstDecl* a1 = el_ast_new_alias(&arena, span, el_ast_new_alias_elem(&arena, el_sv_from_cstr("myint"), alias_target));
-    ElAstDecl* a2 = el_ast_new_alias(&arena, span, el_ast_new_alias_elem(&arena, el_sv_from_cstr("myint"), alias_target));
+    ElAstDecl* a1 = el_ast_new_alias(&arena, span, el_ast_new_alias_elem(&arena, EL_SV("myint"), alias_target));
+    ElAstDecl* a2 = el_ast_new_alias(&arena, span, el_ast_new_alias_elem(&arena, EL_SV("myint"), alias_target));
     cr_assert(el_ast_equal_decl(a1, a2));
 }

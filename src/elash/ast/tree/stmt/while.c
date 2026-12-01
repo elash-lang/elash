@@ -16,3 +16,20 @@ ElAstStmt* el_ast_new_while_stmt(
         },
     });
 }
+
+ElAstStmt* el_ast_new_while_case_stmt(
+    ElDynArena* arena, ElSourceSpan span,
+    ElAstStmt* init, ElAstDecl* decl, ElAstStmt* body, ElAstStmt* post
+) {
+    return EL_DYNARENA_NEW_STRUCT(arena, ElAstStmt, {
+        .type = EL_AST_STMT_WHILE_CASE,
+        .span = span,
+        .next = NULL,
+        .as.while_case = {
+            .init = init,
+            .decl = decl,
+            .body = body,
+            .post = post,
+        },
+    });
+}

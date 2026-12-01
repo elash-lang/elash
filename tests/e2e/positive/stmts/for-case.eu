@@ -1,0 +1,34 @@
+typedef Node as struct {
+    Node&? next;
+    char value;
+};
+
+int main() {
+    int? opt = 5;
+    uint iter = 0;
+    for case (int v = opt; opt = null) {
+        ++iter;
+    }
+
+    if (iter != 1) {
+        return 1;
+    }
+
+    Node n3 = { null, 'Z' },
+         n2 = { &n3, 'Y' },
+         n1 = { &n2, 'X' };
+
+    struct { bool x, y, z, w; } seen = { false, false, false, false };
+    for case (Node&? it = &n1; Node& node = it; it = node^.next) {
+        if (node^.value == 'X') seen.x = true;
+        if (node^.value == 'Y') seen.y = true;
+        if (node^.value == 'Z') seen.z = true;
+        if (node^.value == 'W') seen.w = true;
+    }
+
+    if (!seen.x || !seen.y || !seen.z || seen.w) {
+        return 2;
+    }
+
+    return 0;
+}

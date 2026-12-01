@@ -86,13 +86,13 @@ static ElAstExpr* gen_literal(ElDynArena* arena) {
     EL_UNREACHABLE("shouldn't get here");
 }
 
-static ElAstDeclarator* gen_declarators(ElDynArena* arena, int depth, bool allow_init) {
-    usize count = (rand() % 3) + 1;
+static ElAstDeclarator* gen_declarators(ElDynArena* arena, int depth, bool allow_init, usize* count) {
+    *count = (rand() % 3) + 1;
 
     ElAstDeclarator* head = NULL;
     ElAstDeclarator* tail = NULL;
 
-    for (usize i = 0; i < count; i++)
+    for (usize i = 0; i < *count; i++)
         el_ast_append_declarator(&head, &tail, el_ast_new_declarator(
             arena, gen_ident(arena),
                 allow_init && (rand() % 2 == 0) ? gen_init(arena, nd(depth)) : NULL));
@@ -147,12 +147,23 @@ static ElBinOp gen_cassign_op(void) {
 }
 
 static ElAstDecl* gen_init_decl(ElDynArena* arena, int depth) {
-    if (depth <= 0) return el_ast_new_var_decl(arena, NSPAN, gen_type(arena, depth + 1), gen_declarators(arena, depth, false));
+    usize count;
+    ElAstDeclarator* declarators;
+
+    if (depth <= 0) {
+        declarators = gen_declarators(arena, depth, /*allow_init=*/false, &count);
+        return el_ast_new_var_decl(arena, NSPAN, gen_type(arena, depth + 1), count, declarators);
+    }
+
     switch (rand() % 4) {
     case 0: return el_ast_new_alias(arena, NSPAN, el_ast_new_alias_elem(arena, gen_ident(arena)->name, gen_toe(arena, nd(depth))));
     case 1: return el_ast_new_typedef(arena, NSPAN, el_ast_new_typedef_elem(arena, gen_ident(arena)->name, gen_type(arena, nd(depth))));
-    case 2: return el_ast_new_var_def(arena, NSPAN, gen_type(arena, nd(depth)), gen_declarators(arena, depth, true), rand() % 2 == 0);
-    case 3: return el_ast_new_var_decl(arena, NSPAN, gen_type(arena, nd(depth)), gen_declarators(arena, depth, false));
+    case 2:
+        declarators = gen_declarators(arena, depth, /*allow_init=*/true, &count);
+        return el_ast_new_var_def(arena, NSPAN, gen_type(arena, nd(depth)), count, declarators, rand() % 2 == 0);
+    case 3:
+        declarators = gen_declarators(arena, depth, /*allow_init=*/false, &count);
+        return el_ast_new_var_decl(arena, NSPAN, gen_type(arena, nd(depth)), count, declarators);
     }
     EL_UNREACHABLE("shouldn't get here");
 }
@@ -201,12 +212,23 @@ static ElAstBlockStmt* gen_block(ElDynArena* arena, int depth) {
 }
 
 static ElAstDecl* gen_decl(ElDynArena* arena, int depth) {
-    if (depth <= 0) return el_ast_new_var_decl(arena, NSPAN, gen_type(arena, depth + 1), gen_declarators(arena, depth, false));
+    usize count;
+    ElAstDeclarator* declarators;
+
+    if (depth <= 0) {
+        declarators = gen_declarators(arena, depth, false, &count);
+        return el_ast_new_var_decl(arena, NSPAN, gen_type(arena, depth + 1), count, declarators);
+    }
+
     switch (rand() % 6) {
     case 0: return el_ast_new_alias(arena, NSPAN, el_ast_new_alias_elem(arena, gen_ident(arena)->name, gen_toe(arena, nd(depth))));
     case 1: return el_ast_new_typedef(arena, NSPAN, el_ast_new_typedef_elem(arena, gen_ident(arena)->name, gen_type(arena, nd(depth))));
-    case 2: return el_ast_new_var_def(arena, NSPAN, gen_type(arena, nd(depth)), gen_declarators(arena, depth, true), rand() % 2 == 0);
-    case 3: return el_ast_new_var_decl(arena, NSPAN, gen_type(arena, nd(depth)), gen_declarators(arena, depth, false));
+    case 2:
+        declarators = gen_declarators(arena, depth, /*allow_init=*/true, &count);
+        return el_ast_new_var_def(arena, NSPAN, gen_type(arena, nd(depth)), count, declarators, rand() % 2 == 0);
+    case 3:
+        declarators = gen_declarators(arena, depth, /*allow_init=*/false, &count);
+        return el_ast_new_var_decl(arena, NSPAN, gen_type(arena, nd(depth)), count, declarators);
     case 4:
         return el_ast_new_func_def(arena, NSPAN, (ElAstFuncSignature) {
             NSPAN, gen_type(arena, nd(depth)), gen_ident(arena), el_ast_make_func_param_list()

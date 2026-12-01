@@ -49,14 +49,23 @@ static ElAstStmt* parse_init_stmt(ElParser* parser) {
     return el_parse_stmt(parser);
 }
 
-static bool parse_paren_init_cond(ElParser* parser, ElAstStmt** out_init, ElAstExpr** out_cond) {
+static bool parse_paren_init_mid(
+    ElParser* parser, bool is_case,
+    ElAstStmt** out_init, ElAstExpr** out_cond, ElAstDecl** out_decl
+) {
     el_parser_expect(parser, EL_TT_LPAREN);
     if (el_parser_has_errs(parser)) return false;
 
     *out_init = parse_init_stmt(parser);
     if (el_parser_has_errs(parser)) return false;
 
-    *out_cond = el_parse_expr(parser);
+    *out_cond = NULL;
+    *out_decl = NULL;
+    if (is_case) {
+        *out_decl = _el_parse_case_decl(parser);
+    } else {
+        *out_cond = el_parse_expr(parser);
+    }
     if (el_parser_has_errs(parser)) return false;
 
     if (!el_parser_check(parser, EL_TT_RPAREN)) {
@@ -71,18 +80,19 @@ static bool parse_paren_init_cond(ElParser* parser, ElAstStmt** out_init, ElAstE
     return true;
 }
 
-ElAstStmt* _el_parse_if(ElParser* parser, ElToken if_tok) {
-    ElSourceSpan end_span;
+static ElAstStmt* parse_if(ElParser* parser, ElToken if_tok) {
+    bool is_case = el_parser_match(parser, EL_TT_KW_CASE);
 
     ElAstStmt* init_stmt = NULL;
     ElAstExpr* cond = NULL;
-    if (!parse_paren_init_cond(parser, &init_stmt, &cond))
+    ElAstDecl* decl = NULL;
+    if (!parse_paren_init_mid(parser, is_case, &init_stmt, &cond, &decl))
         return el_parser_sync(parser, EL_PARSER_SYNC_STMT);
 
     ElAstStmt* then_stmt = el_parse_stmt(parser);
     if (el_parser_has_errs(parser)) return NULL;
 
-    end_span = then_stmt->span;
+    ElSourceSpan end_span = then_stmt->span;
 
     ElAstStmt* else_stmt = NULL;
     if (el_parser_match(parser, EL_TT_KW_ELSE)) {
@@ -91,14 +101,16 @@ ElAstStmt* _el_parse_if(ElParser* parser, ElToken if_tok) {
         end_span = else_stmt->span;
     }
 
-    return el_ast_new_if_stmt(
-        parser->aarena,
-        el_srcspan_merge(if_tok.span, end_span),
-        init_stmt, cond, then_stmt, else_stmt
-    );
+    ElSourceSpan span = el_srcspan_merge(if_tok.span, end_span);
+    if (is_case) {
+        return el_ast_new_if_case_stmt(parser->aarena, span, init_stmt, decl, then_stmt, else_stmt);
+    }
+    return el_ast_new_if_stmt(parser->aarena, span, init_stmt, cond, then_stmt, else_stmt);
 }
 
-ElAstStmt* _el_parse_for(ElParser* parser, ElToken for_tok) {
+static ElAstStmt* parse_for(ElParser* parser, ElToken for_tok) {
+    bool is_case = el_parser_match(parser, EL_TT_KW_CASE);
+
     el_parser_expect(parser, EL_TT_LPAREN);
     if (el_parser_has_errs(parser)) return NULL;
 
@@ -108,7 +120,12 @@ ElAstStmt* _el_parse_for(ElParser* parser, ElToken for_tok) {
         if (el_parser_has_errs(parser)) return NULL;
     }
 
-    ElAstExpr* cond = el_parse_expr(parser);
+    // this is a bit ugly, but cleaner than duplicating this entire functions.
+    ElAstExpr* cond = NULL;
+    ElAstDecl* decl = NULL;
+    if (is_case) decl = _el_parse_case_decl(parser);
+    else         cond = el_parse_expr(parser);
+
     if (el_parser_has_errs(parser)) return NULL;
 
     ElToken semi = el_parser_expect(parser, EL_TT_SEMICOLON);
@@ -120,9 +137,12 @@ ElAstStmt* _el_parse_for(ElParser* parser, ElToken for_tok) {
             el_srcspan_merge(semi.span, parser->current.span),
             "empty post-iteration statement in a for loop"
         );
-        el_diag_help(
-            parser->diag, "use 'while' instead, it also supports an optional init statement"
-        );
+
+        if (is_case)
+            el_diag_help(parser->diag, "use 'while case' instead; it also supports an optional init statement");
+        else
+            el_diag_help(parser->diag, "use 'while' instead; it also supports an optional init statement");
+
         el_parser_advance(parser);
         el_parse_stmt(parser);
         return NULL;
@@ -134,27 +154,30 @@ ElAstStmt* _el_parse_for(ElParser* parser, ElToken for_tok) {
     ElAstStmt* body = el_parse_stmt(parser);
     if (el_parser_has_errs(parser)) return NULL;
 
-    return el_ast_new_while_stmt(
-        parser->aarena,
-        el_srcspan_merge(for_tok.span, body->span),
-        init, cond, body, post
-    );
+    ElSourceSpan span = el_srcspan_merge(for_tok.span, body->span);
+    if (is_case) {
+        return el_ast_new_while_case_stmt(parser->aarena, span, init, decl, body, post);
+    }
+    return el_ast_new_while_stmt(parser->aarena, span, init, cond, body, post);
 }
 
-static ElAstStmt* _el_parse_while(ElParser* parser, ElToken while_tok) {
+static ElAstStmt* parse_while(ElParser* parser, ElToken while_tok) {
+    bool is_case = el_parser_match(parser, EL_TT_KW_CASE);
+
     ElAstStmt* init_stmt = NULL;
     ElAstExpr* cond = NULL;
-    if (!parse_paren_init_cond(parser, &init_stmt, &cond))
+    ElAstDecl* decl = NULL;
+    if (!parse_paren_init_mid(parser, is_case, &init_stmt, &cond, &decl))
         return el_parser_sync(parser, EL_PARSER_SYNC_STMT);
 
     ElAstStmt* body_stmt = el_parse_stmt(parser);
     if (el_parser_has_errs(parser)) return NULL;
 
-    return el_ast_new_while_stmt(
-        parser->aarena,
-        el_srcspan_merge(while_tok.span, body_stmt->span),
-        init_stmt, cond, body_stmt, NULL
-    );
+    ElSourceSpan span = el_srcspan_merge(while_tok.span, body_stmt->span);
+    if (is_case) {
+        return el_ast_new_while_case_stmt(parser->aarena, span, init_stmt, decl, body_stmt, NULL);
+    }
+    return el_ast_new_while_stmt(parser->aarena, span, init_stmt, cond, body_stmt, NULL);
 }
 
 static bool match_compound_op(ElParser* parser, ElBinOp* op) {
@@ -243,11 +266,11 @@ static ElAstStmt* _parse_stmt_internal(ElParser* parser) {
     if (el_parser_check(parser, EL_TT_KW_RETURN))
         return _el_parse_return(parser, el_parser_advance(parser));
     if (el_parser_check(parser, EL_TT_KW_IF))
-        return _el_parse_if(parser, el_parser_advance(parser));
+        return parse_if(parser, el_parser_advance(parser));
     if (el_parser_check(parser, EL_TT_KW_WHILE))
-        return _el_parse_while(parser, el_parser_advance(parser));
+        return parse_while(parser, el_parser_advance(parser));
     if (el_parser_check(parser, EL_TT_KW_FOR))
-        return _el_parse_for(parser, el_parser_advance(parser));
+        return parse_for(parser, el_parser_advance(parser));
     if (el_parser_check(parser, EL_TT_LBRACE))
         return _el_parse_block(parser, el_parser_advance(parser));
 

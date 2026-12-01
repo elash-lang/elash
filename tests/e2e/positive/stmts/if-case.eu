@@ -1,0 +1,72 @@
+typedef Data as int[3];
+
+Data? work(bool s) {
+    if (s) {
+        return Data { 1, 56, 21 };
+    } else {
+        return null;
+    }
+}
+
+int main() {
+    int? o1 = null;
+    if case (int value = o1)
+        return 1;
+
+    int? o2 = 34;
+    if case (int value = o2) {
+        if (value != 34) {
+            return 2;
+        }
+    } else {
+        return 3;
+    }
+
+    if case (Data data = work(true)) {
+        if (data[0] != 1 || data[1] != 56 || data[2] != 21) {
+            return 4;
+        }
+    } else {
+        return 5;
+    }
+
+    if case (Data data = work(false))
+        return 6;
+
+    // init statements are also allowed here.
+    if case (Data? opt = work(true); Data data = opt) {
+        if (opt == null) return 7;
+        //if (opt != data) return 8;
+
+        if (opt![0] != 1 || data[1] != 56 || opt![2] != 21) {
+            return 9;
+        }
+    } else {
+        return 10;
+    }
+
+    if case (Data? opt = work(false); Data data = opt) {
+        return 11;
+    } else {
+        // we can access opt here
+        if (opt != null) return 11;
+    }
+
+    // multiple declarators (all must match)
+    int? o3 = 123, o4 = 321;
+    if case (int a = o3, b = o4) {
+        if (a != 123 || b != 321) {
+            return 12;
+        }
+    } else {
+        return 13;
+    }
+
+    int? o5 = 381, o6 = null;
+    if case (int a = o5, b = o6) {
+        // o6 is null so this should NOT be reached!
+        return 14;
+    }
+
+    return 0;
+}

@@ -1,5 +1,4 @@
 #include "binder-internals.h"
-#include "elash/defs/sv.h"
 
 #include <elash/diag/engine.h>
 #include <elash/util/assert.h>

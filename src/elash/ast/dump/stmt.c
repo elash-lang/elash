@@ -43,6 +43,27 @@ void el_ast_dump_stmt(ElAstStmt* node, usize indent, ElWriter out) {
         }
         break;
 
+    case EL_AST_STMT_IF_CASE:
+        el_ast_dump_print_indent(indent, out);
+        el_swrite(out, "IfCaseStmt:\n");
+        if (node->as.if_case.init != NULL) {
+            el_ast_dump_print_indent(indent + 1, out);
+            el_swrite(out, "init:\n");
+            el_ast_dump_stmt(node->as.if_case.init, indent + 2, out);
+        }
+        el_ast_dump_print_indent(indent + 1, out);
+        el_swrite(out, "decl:\n");
+        el_ast_dump_decl(node->as.if_case.decl, indent + 2, out);
+        el_ast_dump_print_indent(indent + 1, out);
+        el_swrite(out, "then:\n");
+        el_ast_dump_stmt(node->as.if_case.then, indent + 2, out);
+        if (node->as.if_case.else_ != NULL) {
+            el_ast_dump_print_indent(indent + 1, out);
+            el_swrite(out, "else:\n");
+            el_ast_dump_stmt(node->as.if_case.else_, indent + 2, out);
+        }
+        break;
+
     case EL_AST_STMT_WHILE:
         el_ast_dump_print_indent(indent, out);
         el_swrite(out, "WhileStmt:\n");
@@ -53,6 +74,27 @@ void el_ast_dump_stmt(ElAstStmt* node, usize indent, ElWriter out) {
         el_swrite(out, "body:\n");
         el_ast_dump_stmt(node->as.while_.body, indent + 2, out);
         el_ast_dump_print_indent(indent + 1, out);
+        break;
+
+    case EL_AST_STMT_WHILE_CASE:
+        el_ast_dump_print_indent(indent, out);
+        el_swrite(out, "WhileCaseStmt:\n");
+        if (node->as.while_case.init != NULL) {
+            el_ast_dump_print_indent(indent + 1, out);
+            el_swrite(out, "init:\n");
+            el_ast_dump_stmt(node->as.while_case.init, indent + 2, out);
+        }
+        el_ast_dump_print_indent(indent + 1, out);
+        el_swrite(out, "decl:\n");
+        el_ast_dump_decl(node->as.while_case.decl, indent + 2, out);
+        el_ast_dump_print_indent(indent + 1, out);
+        el_swrite(out, "body:\n");
+        el_ast_dump_stmt(node->as.while_case.body, indent + 2, out);
+        if (node->as.while_case.post != NULL) {
+            el_ast_dump_print_indent(indent + 1, out);
+            el_swrite(out, "post:\n");
+            el_ast_dump_stmt(node->as.while_case.post, indent + 2, out);
+        }
         break;
 
     case EL_AST_STMT_BREAK:
