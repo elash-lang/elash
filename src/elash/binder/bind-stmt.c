@@ -304,14 +304,10 @@ e1:
 static ElHirStmt* bind_while_case(ElBinder* binder, ElAstStmt* in, ElAstWhileCaseStmt* whilecase) {
     _el_binder_push_scope(binder);
 
-    ElHirStmt *init = NULL, *post = NULL;
+    ElHirStmt* init = NULL;
     if (whilecase->init != NULL) {
         init = el_bind_stmt(binder, whilecase->init);
         if (init == NULL) goto e1;
-    }
-    if (whilecase->post != NULL) {
-        post = el_bind_stmt(binder, whilecase->post);
-        if (post == NULL) goto e1;
     }
 
     EL_ASSERT(whilecase->decl->type == EL_AST_DECL_VAR_DEF, "guaranteed by the parser");
@@ -334,8 +330,15 @@ static ElHirStmt* bind_while_case(ElBinder* binder, ElAstStmt* in, ElAstWhileCas
     }
 
     binder->loop_depth++;
+
     ElHirStmt* body = el_bind_stmt(binder, whilecase->body);
     if (body == NULL) goto e2;
+
+    ElHirStmt* post = NULL;
+    if (whilecase->post != NULL) {
+        post = el_bind_stmt(binder, whilecase->post);
+        if (post == NULL) goto e1;
+    }
 
     el_hir_stmt_list_append(&bhead, &btail, body);
     if (post != NULL)
